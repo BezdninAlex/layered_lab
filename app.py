@@ -57,7 +57,7 @@ def register_user():
     message = data.get('message', '') if data else ''
 
     with conn.cursor() as cur:
-        cur.execute("INSERT INTO users (name, email) VALUES (%s, %s) RETURNING id, created_at", (message,))
+        cur.execute("INSERT INTO users (name, email) VALUES (%s, %s) RETURNING id, created_at")
         conn.commit()
 
     return jsonify({"status": "saved", "message": message})
