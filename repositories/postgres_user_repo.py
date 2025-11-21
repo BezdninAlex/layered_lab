@@ -10,9 +10,7 @@ class PostgresUserRepository(UserRepository):
         self.connection_params = DATABASE_URL
 
     def _get_connection(self):
-        conn = psycopg2.connect(self.connection_params)
-        conn.set_client_encoding('UTF8')
-        return conn
+        return psycopg2.connect(self.connection_params)
 
     def create_user(self, name: str, email: str) -> User:
         with self._get_connection() as conn:

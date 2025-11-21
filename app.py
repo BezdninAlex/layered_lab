@@ -1,47 +1,12 @@
 from flask import Flask, request, jsonify
 from services.user_service import UserService
 from repositories.postgres_user_repo import PostgresUserRepository
-import psycopg2
-import os
-from urllib.parse import urlparse
 
 app = Flask(__name__)
-app.config['JSON_AS_ASCII'] = False
 
 # Инициализация зависимостей
 repo = PostgresUserRepository()
 service = UserService(repo)
-
-# Подключение к БД
-DATABASE_URL = os.environ.get('DATABASE_URL')
-if DATABASE_URL:
-    url = urlparse(DATABASE_URL)
-    conn = psycopg2.connect(
-        database=url.path[1:],
-        user=url.username,
-        password=url.password,
-        host=url.hostname,
-        port=url.port
-    )
-else:
-    conn = None
-
-# Создание таблицы при старте
-if conn:
-    with conn.cursor() as cur:
-        cur.execute("""
-            CREATE TABLE IF NOT EXISTS messages (
-                id SERIAL PRIMARY KEY,
-                    name VARCHAR(100) NOT NULL,
-                    email VARCHAR(100) UNIQUE NOT NULL,
-                    created_at TIMESTAMP DEFAULT NOW()
-            )
-        """)
-        conn.commit()
-
-@app.route('/')
-def hello():
-    return "Hello, World!\n", 200, {'Content-Type': 'text/plain'}
 
 @app.route('/health')
 def health():
@@ -49,18 +14,19 @@ def health():
 
 @app.route('/users', methods=['POST'])
 def register_user():
-    print("RAW DATA:", repr(request.data))
-    if not conn:
-        return jsonify({"error": "DB not connected"}), 500
-
     data = request.get_json()
-    message = data.get('message', '') if data else ''
-
-    with conn.cursor() as cur:
-        cur.execute("INSERT INTO users (name, email) VALUES (%s, %s) RETURNING id, created_at")
-        conn.commit()
-
-    return jsonify({"status": "saved", "message": message})
+    try:
+        user = service.register_user(data['name'], data['email'])
+        return jsonify({
+            "id": user.id,
+            "name": user.name,
+            "email": user.email,
+            "created_at": user.created_at.isoformat()
+        }), 201
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    except Exception as e:
+        return jsonify({"error": "Internal error"}), 500
 
 @app.route('/users', methods=['GET'])
 def get_users():
